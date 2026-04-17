@@ -1,0 +1,1066 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BINGO</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #12121a;
+    --card: #1a1a28;
+    --border: #2a2a40;
+    --accent: #f0c040;
+    --accent2: #e05a5a;
+    --accent3: #5ae0b0;
+    --text: #e8e8f0;
+    --muted: #666688;
+    --marked: #f0c040;
+    --marked-bg: rgba(240,192,64,0.15);
+    --line-color: #f0c040;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Space Mono', monospace;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Animated grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(240,192,64,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(240,192,64,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .page { position: relative; z-index: 1; }
+
+  /* ── SCREENS ── */
+  .screen { display: none; min-height: 100vh; }
+  .screen.active { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; }
+
+  /* ── HOME ── */
+  #home { gap: 0; }
+
+  .logo-wrap { text-align: center; margin-bottom: 48px; }
+  .logo {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(80px, 18vw, 160px);
+    letter-spacing: 12px;
+    line-height: 1;
+    background: linear-gradient(135deg, #f0c040 0%, #e08020 50%, #f0c040 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    filter: drop-shadow(0 0 40px rgba(240,192,64,0.4));
+    animation: glow 3s ease-in-out infinite alternate;
+  }
+  @keyframes glow {
+    from { filter: drop-shadow(0 0 20px rgba(240,192,64,0.3)); }
+    to   { filter: drop-shadow(0 0 60px rgba(240,192,64,0.7)); }
+  }
+
+  .logo-sub {
+    font-size: 12px;
+    letter-spacing: 6px;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-top: -8px;
+  }
+
+  .menu-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    width: 100%;
+    max-width: 480px;
+  }
+
+  .menu-btn {
+    background: var(--card);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: 'Space Mono', monospace;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    padding: 20px 16px;
+    cursor: pointer;
+    transition: all 0.2s;
+    position: relative;
+    overflow: hidden;
+  }
+  .menu-btn::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--accent);
+    transform: translateY(100%);
+    transition: transform 0.2s;
+    z-index: 0;
+  }
+  .menu-btn:hover::before { transform: translateY(0); }
+  .menu-btn:hover { color: #0a0a0f; border-color: var(--accent); }
+  .menu-btn span { position: relative; z-index: 1; }
+  .menu-btn .icon { display: block; font-size: 28px; margin-bottom: 8px; }
+  .menu-btn.full { grid-column: 1/-1; }
+  .menu-btn.accent { border-color: var(--accent); color: var(--accent); }
+
+  /* ── MODE SELECT ── */
+  .modal-box {
+    background: var(--card);
+    border: 1px solid var(--border);
+    padding: 40px;
+    width: 100%;
+    max-width: 440px;
+  }
+  .modal-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 36px;
+    letter-spacing: 4px;
+    color: var(--accent);
+    margin-bottom: 28px;
+  }
+  .input-group { margin-bottom: 20px; }
+  .input-label { font-size: 10px; letter-spacing: 3px; color: var(--muted); margin-bottom: 8px; display: block; }
+  .text-input {
+    width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: 'Space Mono', monospace;
+    font-size: 20px;
+    padding: 14px 16px;
+    letter-spacing: 4px;
+    outline: none;
+    transition: border-color 0.2s;
+    text-transform: uppercase;
+  }
+  .text-input:focus { border-color: var(--accent); }
+  .text-input::placeholder { color: var(--muted); font-size: 14px; letter-spacing: 2px; }
+
+  .btn {
+    background: transparent;
+    border: 1px solid var(--accent);
+    color: var(--accent);
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    padding: 14px 24px;
+    cursor: pointer;
+    transition: all 0.2s;
+    width: 100%;
+    margin-top: 8px;
+  }
+  .btn:hover { background: var(--accent); color: #0a0a0f; }
+  .btn.secondary { border-color: var(--muted); color: var(--muted); margin-top: 10px; }
+  .btn.secondary:hover { background: var(--muted); color: #0a0a0f; }
+  .btn.danger { border-color: var(--accent2); color: var(--accent2); }
+  .btn.danger:hover { background: var(--accent2); color: #fff; }
+
+  .divider { border: none; border-top: 1px solid var(--border); margin: 24px 0; }
+
+  .room-code-display {
+    background: var(--surface);
+    border: 2px solid var(--accent);
+    padding: 20px;
+    text-align: center;
+    margin-bottom: 20px;
+  }
+  .room-code-display .code {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 48px;
+    letter-spacing: 10px;
+    color: var(--accent);
+    display: block;
+  }
+  .room-code-display .hint { font-size: 10px; letter-spacing: 2px; color: var(--muted); }
+
+  .status-line {
+    font-size: 11px;
+    letter-spacing: 2px;
+    color: var(--muted);
+    text-align: center;
+    padding: 10px;
+  }
+  .status-line.ok { color: var(--accent3); }
+  .status-line.err { color: var(--accent2); }
+
+  /* ── SETUP (waiting screen) ── */
+  #setup { gap: 24px; }
+  .board-preview-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 44px);
+    grid-template-rows: repeat(5, 44px);
+    gap: 3px;
+    margin: 16px auto;
+  }
+  .bp-cell {
+    background: var(--card);
+    border: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Space Mono', monospace;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--accent3);
+    animation: popIn 0.3s ease both;
+  }
+  @keyframes popIn {
+    from { transform: scale(0.5); opacity: 0; }
+    to   { transform: scale(1); opacity: 1; }
+  }
+
+  /* ── GAME SCREEN ── */
+  #game {
+    padding: 16px;
+    justify-content: flex-start;
+    gap: 0;
+  }
+
+  .game-header {
+    width: 100%;
+    max-width: 1000px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 0 20px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 20px;
+  }
+  .game-logo {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 36px;
+    letter-spacing: 6px;
+    color: var(--accent);
+  }
+  .turn-indicator {
+    font-size: 11px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    padding: 8px 16px;
+    border: 1px solid var(--border);
+  }
+  .turn-indicator.my-turn { border-color: var(--accent3); color: var(--accent3); background: rgba(90,224,176,0.08); }
+  .turn-indicator.opp-turn { border-color: var(--accent2); color: var(--accent2); background: rgba(224,90,90,0.08); }
+
+  .score-row {
+    display: flex; gap: 12px;
+    font-size: 11px; letter-spacing: 2px;
+    color: var(--muted);
+  }
+  .score-item strong { color: var(--accent); }
+
+  .boards-wrap {
+    display: flex;
+    gap: 32px;
+    flex-wrap: wrap;
+    justify-content: center;
+    width: 100%;
+    max-width: 1000px;
+  }
+
+  .board-section { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  .board-label {
+    font-size: 10px;
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .board-label span { color: var(--accent); }
+
+  .bingo-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 4px;
+  }
+
+  .bingo-header-row {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 4px;
+    margin-bottom: 4px;
+  }
+  .bingo-letter {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 22px;
+    letter-spacing: 2px;
+    text-align: center;
+    color: var(--accent);
+    padding: 6px 0;
+  }
+
+  .cell {
+    width: 60px; height: 60px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Space Mono', monospace;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s;
+    position: relative;
+    user-select: none;
+  }
+  .cell:hover:not(.marked):not(.disabled) {
+    border-color: var(--accent);
+    color: var(--accent);
+    transform: scale(1.05);
+  }
+  .cell.marked {
+    background: var(--marked-bg);
+    border-color: var(--marked);
+    color: var(--marked);
+    cursor: default;
+  }
+  .cell.marked::after {
+    content: '';
+    position: absolute;
+    inset: 4px;
+    border-radius: 50%;
+    background: rgba(240,192,64,0.15);
+    animation: markIn 0.3s ease;
+  }
+  @keyframes markIn {
+    from { transform: scale(0); opacity: 0; }
+    to   { transform: scale(1); opacity: 1; }
+  }
+  .cell.line-complete { background: rgba(240,192,64,0.25); border-color: var(--line-color); }
+  .cell.disabled { cursor: default; }
+
+  /* Opponent board: smaller, view only */
+  .board-section.opp .cell { width: 50px; height: 50px; font-size: 13px; cursor: default; }
+  .board-section.opp .bingo-letter { font-size: 18px; }
+
+  .lines-display {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    font-size: 11px;
+    letter-spacing: 2px;
+  }
+  .line-dot {
+    width: 28px; height: 28px;
+    border: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 10px;
+    color: var(--muted);
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 14px;
+    letter-spacing: 0;
+  }
+  .line-dot.filled { background: var(--accent); border-color: var(--accent); color: #0a0a0f; }
+
+  /* ── OFFLINE local mode ── */
+  .local-boards {
+    display: flex;
+    gap: 24px;
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .local-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(10,10,15,0.97);
+    z-index: 100;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 24px;
+  }
+  .local-overlay h2 {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 48px;
+    letter-spacing: 8px;
+    color: var(--accent);
+  }
+  .local-overlay p { font-size: 12px; letter-spacing: 2px; color: var(--muted); text-align: center; }
+
+  /* ── WIN SCREEN ── */
+  .win-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(10,10,15,0.96);
+    z-index: 200;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 24px;
+  }
+  .win-overlay.show { display: flex; }
+  .win-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(60px, 12vw, 120px);
+    letter-spacing: 10px;
+    color: var(--accent);
+    animation: winPop 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  @keyframes winPop {
+    from { transform: scale(0.3); opacity: 0; }
+    to   { transform: scale(1); opacity: 1; }
+  }
+  .win-sub { font-size: 13px; letter-spacing: 3px; color: var(--muted); text-align: center; }
+  .confetti-wrap { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+  .confetti-piece {
+    position: absolute;
+    width: 8px; height: 8px;
+    animation: fall 3s linear infinite;
+  }
+  @keyframes fall {
+    from { transform: translateY(-20px) rotate(0deg); opacity: 1; }
+    to   { transform: translateY(110vh) rotate(720deg); opacity: 0; }
+  }
+
+  /* ── WAITING SCREEN ── */
+  .waiting-pulse {
+    width: 80px; height: 80px;
+    border: 2px solid var(--accent);
+    border-radius: 50%;
+    animation: waitPulse 1.5s ease-in-out infinite;
+  }
+  @keyframes waitPulse {
+    0%,100% { transform: scale(1); opacity: 0.5; box-shadow: 0 0 0 0 rgba(240,192,64,0.4); }
+    50% { transform: scale(1.1); opacity: 1; box-shadow: 0 0 0 20px rgba(240,192,64,0); }
+  }
+
+  /* ── MISC ── */
+  .tag {
+    display: inline-block;
+    font-size: 9px;
+    letter-spacing: 2px;
+    padding: 4px 10px;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    margin-bottom: 20px;
+  }
+
+  .error-text { color: var(--accent2); font-size: 11px; letter-spacing: 2px; margin-top: 8px; }
+
+  @media (max-width: 600px) {
+    .cell { width: 50px; height: 50px; font-size: 13px; }
+    .board-section.opp .cell { width: 40px; height: 40px; font-size: 11px; }
+    .boards-wrap { gap: 16px; }
+    .modal-box { padding: 24px; }
+    .setup-grid { grid-template-columns: repeat(5, 48px); grid-template-rows: repeat(5, 48px); }
+    .pool-num { width: 36px; height: 36px; font-size: 12px; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <!-- ══════════════════ HOME ══════════════════ -->
+  <div id="home" class="screen active">
+    <div class="logo-wrap">
+      <div class="logo">BINGO</div>
+      <div class="logo-sub">The Classic Number Game</div>
+    </div>
+    <div class="menu-grid">
+      <button class="menu-btn" onclick="showScreen('online-menu')">
+        <span class="icon">🌐</span>
+        <span>Online<br>Multiplayer</span>
+      </button>
+      <button class="menu-btn" onclick="startOffline()">
+        <span class="icon">👥</span>
+        <span>Local<br>2-Player</span>
+      </button>
+      <button class="menu-btn full" onclick="showScreen('how-to')">
+        <span>How to Play</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ══════════════════ ONLINE MENU ══════════════════ -->
+  <div id="online-menu" class="screen">
+    <div class="modal-box">
+      <div class="modal-title">Online Game</div>
+      <div class="tag">Powered by P2P · No server needed</div>
+
+      <button class="btn accent" onclick="createRoom()" style="margin-bottom:12px">
+        <span>Create Room</span>
+      </button>
+
+      <hr class="divider">
+      <div class="input-group">
+        <label class="input-label">Join with Room Code</label>
+        <input class="text-input" id="join-code" placeholder="e.g. TIGER42" maxlength="8" oninput="this.value=this.value.toUpperCase()">
+      </div>
+      <button class="btn" onclick="joinRoom()">Join Room</button>
+      <div id="join-error" class="error-text"></div>
+
+      <hr class="divider">
+      <button class="btn secondary" onclick="showScreen('home')">← Back</button>
+    </div>
+  </div>
+
+  <!-- ══════════════════ WAITING (HOST) ══════════════════ -->
+  <div id="waiting" class="screen">
+    <div class="modal-box" style="text-align:center">
+      <div class="modal-title">Waiting...</div>
+      <div class="room-code-display">
+        <span class="code" id="display-code">------</span>
+        <div class="hint">Share this code with your opponent</div>
+      </div>
+      <div class="waiting-pulse" style="margin: 20px auto;"></div>
+      <div class="status-line" id="wait-status">Waiting for opponent to connect...</div>
+      <button class="btn secondary" style="margin-top:20px" onclick="cancelRoom()">Cancel</button>
+    </div>
+  </div>
+
+  <!-- ══════════════════ SETUP (board preview) ══════════════════ -->
+  <div id="setup" class="screen">
+    <div class="modal-box" style="text-align:center; max-width:360px">
+      <div class="modal-title" id="setup-title">Your Board</div>
+      <div class="tag" id="setup-tag">Randomly generated — unique to you</div>
+      <div class="bingo-header-row" style="width:232px; margin: 0 auto 4px;">
+        <div class="bingo-letter">B</div><div class="bingo-letter">I</div>
+        <div class="bingo-letter">N</div><div class="bingo-letter">G</div><div class="bingo-letter">O</div>
+      </div>
+      <div class="board-preview-grid" id="board-preview"></div>
+      <div class="status-line" id="setup-status" style="margin-top:8px"></div>
+      <button class="btn" id="ready-btn" onclick="boardReady()" style="margin-top:16px">Ready! →</button>
+    </div>
+  </div>
+
+  <!-- ══════════════════ GAME ══════════════════ -->
+  <div id="game" class="screen">
+    <div class="game-header" style="max-width:900px; width:100%">
+      <div class="game-logo">BINGO</div>
+      <div class="turn-indicator" id="turn-ind">Your Turn</div>
+      <div class="score-row">
+        <div class="score-item">Lines: <strong id="my-lines">0</strong></div>
+        <div class="score-item" id="opp-score-item">Opp: <strong id="opp-lines">0</strong></div>
+      </div>
+    </div>
+
+    <div class="boards-wrap" id="boards-wrap">
+      <!-- Populated by JS -->
+    </div>
+
+    <div id="win-overlay" class="win-overlay">
+      <div class="confetti-wrap" id="confetti"></div>
+      <div class="win-title" id="win-title">YOU WIN!</div>
+      <div class="win-sub" id="win-sub">You completed 5 lines first!</div>
+      <button class="btn" style="width:220px; z-index:1" onclick="playAgain()">Play Again</button>
+      <button class="btn secondary" style="width:220px; z-index:1" onclick="goHome()">Home</button>
+    </div>
+  </div>
+
+  <!-- ══════════════════ HOW TO PLAY ══════════════════ -->
+  <div id="how-to" class="screen">
+    <div class="modal-box" style="max-width:520px">
+      <div class="modal-title">How to Play</div>
+      <div style="font-size:12px; line-height:2; color:var(--muted)">
+        <p style="color:var(--text); margin-bottom:12px">Classic 5×5 Bingo — first to 5 lines wins.</p>
+        <p>① Each player gets a unique 5×5 grid with numbers 1–25 randomly placed — no two boards are the same!</p>
+        <br>
+        <p>② Players take turns clicking/marking a number on their own board.</p>
+        <br>
+        <p>③ A <span style="color:var(--accent)">line</span> is completed when all 5 cells in a row, column, or diagonal are marked.</p>
+        <br>
+        <p>④ The first player to complete <span style="color:var(--accent)">5 lines</span> shouts <span style="color:var(--accent)">BINGO!</span> and wins.</p>
+        <br>
+        <p><span style="color:var(--accent3)">Online mode:</span> Create a room, share the code. Both fill boards, then play!</p>
+        <br>
+        <p><span style="color:var(--accent3)">Local mode:</span> Pass the device — each player fills their board privately, then play on the same screen.</p>
+      </div>
+      <button class="btn secondary" style="margin-top:24px" onclick="showScreen('home')">← Back</button>
+    </div>
+  </div>
+
+</div><!-- /page -->
+
+<!-- Local turn overlay -->
+<div class="local-overlay" id="local-overlay" style="display:none">
+  <h2 id="local-turn-title">PLAYER 1</h2>
+  <p id="local-turn-sub">Pass the device to Player 1</p>
+  <button class="btn" style="width:220px" id="local-overlay-btn">I'm Ready →</button>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════════
+const S = {
+  mode: null,        // 'online' | 'local'
+  role: null,        // 'host' | 'guest'
+  peer: null,
+  conn: null,
+  myBoard: [],
+  oppBoard: [],
+  myMarked: new Set(),
+  oppMarked: new Set(),
+  myLines: 0,
+  oppLines: 0,
+  myTurn: false,
+  roomCode: null,
+  setupDone: false,
+  oppSetupDone: false,
+  p1Board: [],
+  p2Board: [],
+  p1Marked: new Set(),
+  p2Marked: new Set(),
+  p1Lines: 0,
+  p2Lines: 0,
+  localTurn: 1,
+};
+
+// ═══════════════════════════════════════════════════
+// NAVIGATION
+// ═══════════════════════════════════════════════════
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function goHome() {
+  if (S.peer) { S.peer.destroy(); S.peer = null; }
+  if (S.conn) { S.conn.close(); S.conn = null; }
+  document.getElementById('win-overlay').classList.remove('show');
+  document.getElementById('local-overlay').style.display = 'none';
+  resetState();
+  showScreen('home');
+}
+
+function resetState() {
+  S.mode = S.role = S.peer = S.conn = null;
+  S.myBoard = []; S.oppBoard = [];
+  S.myMarked = new Set(); S.oppMarked = new Set();
+  S.myLines = S.oppLines = 0;
+  S.myTurn = false; S.roomCode = null;
+  S.setupDone = S.oppSetupDone = false;
+  S.p1Board = []; S.p2Board = [];
+  S.p1Marked = new Set(); S.p2Marked = new Set();
+  S.p1Lines = S.p2Lines = 0;
+  S.localTurn = 1;
+}
+
+// ═══════════════════════════════════════════════════
+// BOARD GENERATION — guaranteed different layouts
+// ═══════════════════════════════════════════════════
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function randomBoard() {
+  return shuffle([...Array(25)].map((_, i) => i + 1));
+}
+
+function generateTwoDifferentBoards() {
+  const board1 = randomBoard();
+  let board2;
+  // Keep regenerating until at least one position differs (statistically instant — 1/25! chance of exact match)
+  do { board2 = randomBoard(); }
+  while (board1.every((v, i) => v === board2[i]));
+  return [board1, board2];
+}
+
+// ═══════════════════════════════════════════════════
+// SETUP SCREEN — show board preview
+// ═══════════════════════════════════════════════════
+function showSetupPreview(board, title, subtitle, waitingForOpp) {
+  document.getElementById('setup-title').textContent = title;
+  document.getElementById('setup-tag').textContent = subtitle;
+  const preview = document.getElementById('board-preview');
+  preview.innerHTML = '';
+  board.forEach((n, i) => {
+    const c = document.createElement('div');
+    c.className = 'bp-cell';
+    c.textContent = n;
+    c.style.animationDelay = (i * 0.03) + 's';
+    preview.appendChild(c);
+  });
+  const readyBtn = document.getElementById('ready-btn');
+  const statusEl = document.getElementById('setup-status');
+  if (waitingForOpp) {
+    readyBtn.style.display = 'none';
+    statusEl.textContent = 'Waiting for opponent...';
+  } else {
+    readyBtn.style.display = 'block';
+    readyBtn.disabled = false;
+    statusEl.textContent = 'Check your board, then hit Ready!';
+  }
+  showScreen('setup');
+}
+
+function boardReady() {
+  if (S.mode === 'online') {
+    S.setupDone = true;
+    document.getElementById('ready-btn').disabled = true;
+    document.getElementById('setup-status').textContent = 'Waiting for opponent...';
+    S.conn.send({ type: 'board_ready' });
+    checkBothReady();
+  } else if (S.mode === 'local') {
+    // For local, both boards already generated — go straight to game
+    startLocalGame();
+  }
+}
+
+// ═══════════════════════════════════════════════════
+// ONLINE — PEERJS
+// ═══════════════════════════════════════════════════
+function makeCode() {
+  const words = ['TIGER','STORM','EAGLE','BLAZE','SWIFT','CHILL','FLAME','ORBIT'];
+  const w = words[Math.floor(Math.random() * words.length)];
+  const n = Math.floor(10 + Math.random() * 90);
+  return w + n;
+}
+
+function createRoom() {
+  S.mode = 'online'; S.role = 'host';
+  S.roomCode = makeCode();
+  document.getElementById('display-code').textContent = S.roomCode;
+  document.getElementById('wait-status').textContent = 'Connecting to relay...';
+  showScreen('waiting');
+
+  S.peer = new Peer('bingo-' + S.roomCode, { debug: 0 });
+  S.peer.on('open', () => {
+    document.getElementById('wait-status').textContent = 'Waiting for opponent to connect...';
+    document.getElementById('wait-status').className = 'status-line';
+  });
+  S.peer.on('connection', conn => {
+    S.conn = conn;
+    setupConn();
+    document.getElementById('wait-status').textContent = 'Opponent connected! Starting...';
+    document.getElementById('wait-status').className = 'status-line ok';
+    setTimeout(goToSetupOnline, 800);
+  });
+  S.peer.on('error', e => {
+    document.getElementById('wait-status').textContent = 'Error: ' + e.type;
+    document.getElementById('wait-status').className = 'status-line err';
+  });
+}
+
+function joinRoom() {
+  const code = document.getElementById('join-code').value.trim().toUpperCase();
+  if (!code) { document.getElementById('join-error').textContent = 'Enter a room code.'; return; }
+  document.getElementById('join-error').textContent = '';
+  S.mode = 'online'; S.role = 'guest';
+  S.roomCode = code;
+
+  S.peer = new Peer(undefined, { debug: 0 });
+  S.peer.on('open', () => {
+    const conn = S.peer.connect('bingo-' + code);
+    S.conn = conn;
+    setupConn();
+    conn.on('open', () => {
+      // Guest shows a waiting screen until host sends the board
+      showScreen('setup');
+      document.getElementById('setup-title').textContent = 'Connecting...';
+      document.getElementById('setup-tag').textContent = 'Host is generating your board';
+      document.getElementById('board-preview').innerHTML = '<div class="waiting-pulse" style="margin:20px auto;grid-column:1/-1"></div>';
+      document.getElementById('ready-btn').style.display = 'none';
+      document.getElementById('setup-status').textContent = 'Please wait...';
+    });
+    conn.on('error', () => {
+      document.getElementById('join-error').textContent = 'Could not connect. Check the code.';
+    });
+  });
+  S.peer.on('error', () => {
+    document.getElementById('join-error').textContent = 'Could not reach server. Try again.';
+  });
+}
+
+function setupConn() {
+  S.conn.on('data', handleMessage);
+  S.conn.on('close', () => {
+    if (document.getElementById('game').classList.contains('active')) {
+      showWin('THEY LEFT', 'Opponent disconnected. You win!', true);
+    }
+  });
+}
+
+function handleMessage(data) {
+  if (data.type === 'your_board') {
+    // Guest receives their randomly generated board from host
+    S.myBoard = data.board;
+    showSetupPreview(S.myBoard, 'Your Board', 'Generated by host — unique to you', false);
+  }
+  if (data.type === 'board_ready') {
+    S.oppSetupDone = true;
+    checkBothReady();
+  }
+  if (data.type === 'mark') {
+    markCell(data.num, false);
+  }
+}
+
+function checkBothReady() {
+  if (S.setupDone && S.oppSetupDone) {
+    startOnlineGame();
+  }
+}
+
+function cancelRoom() {
+  if (S.peer) { S.peer.destroy(); S.peer = null; }
+  showScreen('online-menu');
+}
+
+function goToSetupOnline() {
+  // Host generates BOTH boards, sends guest theirs, keeps one for self
+  const [board1, board2] = generateTwoDifferentBoards();
+  S.myBoard = board1;
+  // Send guest their board
+  S.conn.send({ type: 'your_board', board: board2 });
+  showSetupPreview(S.myBoard, 'Your Board', 'Randomly generated — unique to you', false);
+}
+
+// ═══════════════════════════════════════════════════
+// OFFLINE / LOCAL
+// ═══════════════════════════════════════════════════
+function startOffline() {
+  S.mode = 'local';
+  S.p1Board = randomBoard();
+  S.p1Marked = new Set();
+  S.p1Lines = 0;
+  showSetupPreview(S.p1Board, 'Your Board', 'Randomly generated — mark numbers to get 5 lines!', false);
+  document.getElementById('ready-btn').onclick = boardReady;
+}
+
+function startLocalGame() {
+  renderLocalGame();
+  showScreen('game');
+}
+
+// ═══════════════════════════════════════════════════
+// GAME RENDER
+// ═══════════════════════════════════════════════════
+const BINGO = ['B','I','N','G','O'];
+
+const LINE_PATTERNS = [
+  [0,1,2,3,4],[5,6,7,8,9],[10,11,12,13,14],[15,16,17,18,19],[20,21,22,23,24],
+  [0,5,10,15,20],[1,6,11,16,21],[2,7,12,17,22],[3,8,13,18,23],[4,9,14,19,24],
+  [0,6,12,18,24],[4,8,12,16,20]
+];
+
+function countLines(marked, board) {
+  const idxMarked = new Set();
+  board.forEach((n, i) => { if (marked.has(n)) idxMarked.add(i); });
+  return LINE_PATTERNS.filter(p => p.every(i => idxMarked.has(i))).length;
+}
+
+function getCellHighlight(board, marked) {
+  const idxMarked = new Set();
+  board.forEach((n, i) => { if (marked.has(n)) idxMarked.add(i); });
+  const highlighted = new Set();
+  LINE_PATTERNS.forEach(p => {
+    if (p.every(i => idxMarked.has(i))) p.forEach(i => highlighted.add(i));
+  });
+  return highlighted;
+}
+
+function startOnlineGame() {
+  S.myTurn = (S.role === 'host');
+  S.myLines = 0; S.oppLines = 0;
+  S.myMarked = new Set(); S.oppMarked = new Set();
+  renderOnlineGame();
+  showScreen('game');
+  updateTurnUI();
+}
+
+function buildBoardSection(label, cls, board, marked, clickable) {
+  const sec = document.createElement('div');
+  sec.className = 'board-section ' + cls;
+  sec.id = 'sec-' + cls;
+
+  const lbl = document.createElement('div');
+  lbl.className = 'board-label';
+  lbl.textContent = label;
+  sec.appendChild(lbl);
+
+  const header = document.createElement('div');
+  header.className = 'bingo-header-row';
+  BINGO.forEach(l => {
+    const d = document.createElement('div');
+    d.className = 'bingo-letter';
+    d.textContent = l;
+    header.appendChild(d);
+  });
+  sec.appendChild(header);
+
+  const grid = document.createElement('div');
+  grid.className = 'bingo-grid';
+  grid.id = 'grid-' + cls;
+
+  const highlighted = board ? getCellHighlight(board, marked) : new Set();
+
+  for (let i = 0; i < 25; i++) {
+    const cell = document.createElement('div');
+    cell.className = 'cell';
+    const num = board ? board[i] : null;
+    cell.textContent = num !== null ? num : '?';
+    if (num !== null && marked.has(num)) {
+      cell.classList.add('marked');
+      if (highlighted.has(i)) cell.classList.add('line-complete');
+    }
+    if (!clickable || !board) cell.classList.add('disabled');
+    if (clickable && board && num !== null && !marked.has(num)) {
+      cell.onclick = () => handleCellClick(num, cls);
+    }
+    grid.appendChild(cell);
+  }
+  sec.appendChild(grid);
+
+  const lineCount = cls.startsWith('p') ? (cls === 'p1' ? S.p1Lines : S.p2Lines)
+                                         : (cls === 'mine' ? S.myLines : S.oppLines);
+  const ld = document.createElement('div');
+  ld.className = 'lines-display';
+  ld.innerHTML = '<span style="font-size:10px;letter-spacing:2px;color:var(--muted)">LINES:</span>';
+  for (let i = 0; i < 5; i++) {
+    const dot = document.createElement('div');
+    dot.className = 'line-dot' + (i < lineCount ? ' filled' : '');
+    dot.textContent = i < lineCount ? '✓' : (i + 1);
+    ld.appendChild(dot);
+  }
+  sec.appendChild(ld);
+
+  return sec;
+}
+
+function renderOnlineGame() {
+  const wrap = document.getElementById('boards-wrap');
+  wrap.innerHTML = '';
+  wrap.appendChild(buildBoardSection('MY BOARD', 'mine', S.myBoard, S.myMarked, S.myTurn));
+  wrap.appendChild(buildBoardSection('OPPONENT', 'opp', S.oppBoard.length ? S.oppBoard : null, S.oppMarked, false));
+  document.getElementById('my-lines').textContent = S.myLines;
+  document.getElementById('opp-lines').textContent = S.oppLines;
+}
+
+function renderLocalGame() {
+  const wrap = document.getElementById('boards-wrap');
+  wrap.innerHTML = '';
+  wrap.appendChild(buildBoardSection('YOUR BOARD', 'p1', S.p1Board, S.p1Marked, true));
+  document.getElementById('turn-ind').textContent = 'Solo Mode';
+  document.getElementById('turn-ind').className = 'turn-indicator my-turn';
+  document.getElementById('my-lines').textContent = S.p1Lines;
+  document.getElementById('opp-lines').textContent = '';
+  const oppItem = document.getElementById('opp-score-item');
+  if (oppItem) oppItem.style.display = 'none';
+}
+
+function handleCellClick(num, boardCls) {
+  if (S.mode === 'online') {
+    if (!S.myTurn) return;
+    if (S.myMarked.has(num)) return;
+    markCell(num, true);
+    S.conn.send({ type: 'mark', num });
+    S.myTurn = false;
+    updateTurnUI();
+  } else {
+    if (S.p1Marked.has(num)) return;
+    S.p1Marked.add(num);
+    S.p1Lines = countLines(S.p1Marked, S.p1Board);
+    if (S.p1Lines >= 5) {
+      renderLocalGame();
+      setTimeout(() => showWin('BINGO!', 'You completed 5 lines!', true), 300);
+      return;
+    }
+    renderLocalGame();
+  }
+}
+
+function markCell(num, isMine) {
+  if (isMine) {
+    S.myMarked.add(num);
+    S.myLines = countLines(S.myMarked, S.myBoard);
+    if (S.myLines >= 5) {
+      renderOnlineGame();
+      setTimeout(() => showWin('YOU WIN!', 'You completed 5 lines first!', true), 300);
+      return;
+    }
+  } else {
+    S.oppMarked.add(num);
+    S.oppLines = countLines(S.oppMarked, S.oppBoard.length ? S.oppBoard : Array.from({length:25}, (_,i) => i+1));
+    S.myTurn = true;
+    if (S.oppLines >= 5) {
+      renderOnlineGame();
+      setTimeout(() => showWin('YOU LOSE', 'Opponent completed 5 lines!', false), 300);
+      return;
+    }
+  }
+  renderOnlineGame();
+  updateTurnUI();
+}
+
+function updateTurnUI() {
+  const ind = document.getElementById('turn-ind');
+  ind.textContent = S.myTurn ? "Your Turn" : "Opponent's Turn";
+  ind.className = 'turn-indicator ' + (S.myTurn ? 'my-turn' : 'opp-turn');
+  document.getElementById('my-lines').textContent = S.myLines;
+  document.getElementById('opp-lines').textContent = S.oppLines;
+}
+
+// ═══════════════════════════════════════════════════
+// WIN
+// ═══════════════════════════════════════════════════
+function showWin(title, sub, win) {
+  document.getElementById('win-title').textContent = title;
+  document.getElementById('win-title').style.color = win ? 'var(--accent)' : 'var(--accent2)';
+  document.getElementById('win-sub').textContent = sub;
+  document.getElementById('win-overlay').classList.add('show');
+  if (win) spawnConfetti();
+}
+
+function spawnConfetti() {
+  const wrap = document.getElementById('confetti');
+  wrap.innerHTML = '';
+  const colors = ['#f0c040','#e05a5a','#5ae0b0','#a070f0','#ffffff'];
+  for (let i = 0; i < 60; i++) {
+    const p = document.createElement('div');
+    p.className = 'confetti-piece';
+    p.style.left = Math.random() * 100 + 'vw';
+    p.style.background = colors[Math.floor(Math.random() * colors.length)];
+    p.style.animationDelay = Math.random() * 3 + 's';
+    p.style.animationDuration = (2 + Math.random() * 2) + 's';
+    p.style.width = p.style.height = (6 + Math.random() * 8) + 'px';
+    p.style.borderRadius = Math.random() > 0.5 ? '50%' : '0';
+    wrap.appendChild(p);
+  }
+}
+
+function playAgain() {
+  document.getElementById('win-overlay').classList.remove('show');
+  if (S.mode === 'local') {
+    S.p1Board = randomBoard();
+    S.p1Marked = new Set();
+    S.p1Lines = 0;
+    showSetupPreview(S.p1Board, 'Your Board', 'Randomly generated — mark numbers to get 5 lines!', false);
+    document.getElementById('ready-btn').onclick = boardReady;
+  } else {
+    S.myBoard = []; S.oppBoard = [];
+    S.setupDone = false; S.oppSetupDone = false;
+    S.myMarked = new Set(); S.oppMarked = new Set();
+    S.myLines = 0; S.oppLines = 0;
+    goToSetupOnline();
+  }
+}
+
+// Init
+showScreen('home');
+</script>
+</body>
+</html>
